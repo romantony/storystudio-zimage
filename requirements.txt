@@ -1,0 +1,11 @@
+torch>=2.0.0
+torchvision
+git+https://github.com/huggingface/diffusers
+transformers
+accelerate
+safetensors
+Pillow
+huggingface_hub
+modal
+fastapi
+pydantic
