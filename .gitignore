@@ -50,6 +50,7 @@ models/
 # Environment variables
 .env
 .env.local
+.api_key
 
 # Logs
 *.log

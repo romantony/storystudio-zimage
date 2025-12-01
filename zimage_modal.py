@@ -185,14 +185,35 @@ class ZImageModel:
 # Web endpoint for REST API access
 @app.function(
     image=image,
+    secrets=[modal.Secret.from_name("api-keys")],
 )
 @modal.asgi_app()
 def fastapi_app():
-    from fastapi import FastAPI, HTTPException
+    from fastapi import FastAPI, HTTPException, Header, Depends
     from pydantic import BaseModel
     import base64
+    import os
     
     web_app = FastAPI()
+    
+    # API Key validation
+    # Set your API key via Modal secret: modal secret create api-keys API_KEY=your_secret_key_here
+    def verify_api_key(x_api_key: str = Header(None)):
+        """Verify API key from request header"""
+        # Get API key from environment (set via Modal secret)
+        valid_api_key = os.environ.get("API_KEY")
+        
+        # If no API key is set in environment, allow access (backward compatible)
+        if not valid_api_key:
+            return True
+        
+        # Check if API key matches
+        if x_api_key is None or x_api_key != valid_api_key:
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid or missing API key. Include 'X-API-Key' header."
+            )
+        return True
     
     class GenerateRequest(BaseModel):
         prompt: str
@@ -201,8 +222,18 @@ def fastapi_app():
         num_inference_steps: int = 9
         seed: int = None
     
+    @web_app.get("/")
+    def root():
+        """Health check endpoint"""
+        return {
+            "status": "online",
+            "model": "Z-Image-Turbo",
+            "endpoints": ["/generate"],
+            "auth": "API key required" if os.environ.get("API_KEY") else "No authentication"
+        }
+    
     @web_app.post("/generate")
-    def generate_image(request: GenerateRequest):
+    def generate_image(request: GenerateRequest, authenticated: bool = Depends(verify_api_key)):
         """
         Web endpoint for image generation
         
